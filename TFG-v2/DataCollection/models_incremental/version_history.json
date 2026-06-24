@@ -1,0 +1,20 @@
+[
+  {
+    "version": 1,
+    "timestamp": "2026-03-11T13:42:14.892944",
+    "num_images": 10,
+    "num_samples": 32476,
+    "val_accuracy": 0.6928879022598267,
+    "val_loss": 0.8484294414520264,
+    "model_path": "models_incremental\\terrain_classifier_v1.h5"
+  },
+  {
+    "version": 2,
+    "timestamp": "2026-03-11T14:01:09.895600",
+    "num_images": 20,
+    "num_samples": 85353,
+    "val_accuracy": 0.8102044463157654,
+    "val_loss": 0.518316388130188,
+    "model_path": "models_incremental\\terrain_classifier_v2.h5"
+  }
+]

@@ -1,0 +1,19 @@
+# Secretos
+.env
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+
+# Datos en runtime
+backend/data/
+
+# Sistema
+.DS_Store
+Thumbs.db

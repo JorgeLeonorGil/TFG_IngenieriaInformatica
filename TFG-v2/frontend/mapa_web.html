@@ -1,0 +1,2439 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Mapa IGN España - TFG Drones v2.0 🔥</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Socket.IO Client -->
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+        
+        /* Mapa ocupa toda la pantalla */
+        #map {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        /* Panel de control superior */
+        .control-panel {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: white;
+            padding: 15px 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        .control-panel h1 {
+            font-size: 18px;
+            color: #333;
+            margin-right: 20px;
+        }
+        
+        .control-panel button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 5px;
+            background: #007bff;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+        
+        .control-panel button:hover {
+            background: #0056b3;
+        }
+        
+        .control-panel button.active {
+            background: #28a745;
+        }
+        
+        /* Panel de información inferior */
+        .info-panel {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 10px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            font-size: 13px;
+            color: #333;
+            font-family: monospace;
+        }
+        
+        /* Panel de coordenadas */
+        .coords-panel {
+            position: absolute;
+            top: 70px;
+            right: 10px;
+            z-index: 1000;
+            background: white;
+            padding: 12px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            font-size: 12px;
+            font-family: monospace;
+            min-width: 220px;
+        }
+        
+        .coords-panel div {
+            margin: 4px 0;
+        }
+        
+        .coords-panel strong {
+            color: #007bff;
+        }
+        
+        /* Panel de zona de patrullaje */
+        .zona-panel {
+            position: absolute;
+            bottom: 60px;
+            right: 10px;
+            z-index: 1000;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            font-size: 12px;
+            min-width: 280px;
+            max-width: 320px;
+            display: none; /* Oculto por defecto */
+        }
+        
+        .zona-panel.visible {
+            display: block;
+        }
+        
+        .zona-panel h3 {
+            font-size: 14px;
+            margin-bottom: 10px;
+            color: #28a745;
+            border-bottom: 2px solid #28a745;
+            padding-bottom: 5px;
+        }
+        
+        .zona-panel .zona-info {
+            margin: 8px 0;
+            padding: 8px;
+            background: #f8f9fa;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+        
+        .zona-panel .zona-info div {
+            margin: 4px 0;
+        }
+        
+        .zona-panel .zona-botones {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        
+        .zona-panel button {
+            flex: 1;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s;
+        }
+        
+        .zona-panel .btn-confirmar {
+            background: #28a745;
+            color: white;
+        }
+        
+        .zona-panel .btn-confirmar:hover {
+            background: #218838;
+        }
+        
+        .zona-panel .btn-editar {
+            background: #ffc107;
+            color: #333;
+        }
+        
+        .zona-panel .btn-editar:hover {
+            background: #e0a800;
+        }
+        
+        .zona-panel .btn-cancelar {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .zona-panel .btn-cancelar:hover {
+            background: #c82333;
+        }
+        
+        /* Botón de herramienta de selección */
+        .tool-button {
+            position: absolute;
+            top: 70px;
+            left: 10px;
+            z-index: 1000;
+            background: white;
+            padding: 12px 16px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+            border: 2px solid #007bff;
+        }
+        
+        .tool-button:hover {
+            background: #007bff;
+            color: white;
+            transform: scale(1.05);
+        }
+        
+        .tool-button.active {
+            background: #28a745;
+            color: white;
+            border-color: #28a745;
+        }
+        
+        /* Selector de modo de dibujo */
+        .mode-selector {
+            position: absolute;
+            top: 130px;
+            left: 10px;
+            z-index: 1000;
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            display: none;
+        }
+        
+        .mode-selector.visible {
+            display: block;
+        }
+        
+        .mode-selector h4 {
+            margin: 0 0 8px 0;
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .mode-selector .mode-buttons {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .mode-selector button {
+            padding: 8px 12px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            background: white;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.3s;
+        }
+        
+        .mode-selector button:hover {
+            border-color: #007bff;
+            background: #f0f8ff;
+        }
+        
+        .mode-selector button.active {
+            border-color: #28a745;
+            background: #28a745;
+            color: white;
+        }
+        
+        /* Panel de control de fuego */
+        .fuego-panel {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            z-index: 1000;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            min-width: 280px;
+        }
+        
+        .fuego-panel h3 {
+            font-size: 14px;
+            margin: 0 0 10px 0;
+            color: #dc3545;
+            border-bottom: 2px solid #dc3545;
+            padding-bottom: 5px;
+        }
+        
+        .fuego-panel .fuego-buttons {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .fuego-panel button {
+            flex: 1;
+            min-width: 80px;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s;
+        }
+        
+        .fuego-panel .btn-fire {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .fuego-panel .btn-fire:hover {
+            background: #c82333;
+        }
+        
+        .fuego-panel .btn-pause {
+            background: #ffc107;
+            color: #333;
+        }
+        
+        .fuego-panel .btn-pause:hover {
+            background: #e0a800;
+        }
+        
+        .fuego-panel .btn-reset {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .fuego-panel .btn-reset:hover {
+            background: #5a6268;
+        }
+        
+        .fuego-panel .fuego-stats {
+            margin-top: 12px;
+            padding: 8px;
+            background: #f8f9fa;
+            border-radius: 4px;
+            font-size: 11px;
+            font-family: monospace;
+        }
+        
+        .fuego-panel .fuego-stats div {
+            margin: 3px 0;
+        }
+        
+        /* Modal de análisis de terreno */
+        .analisis-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 10000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .analisis-modal.visible {
+            display: flex;
+        }
+        
+        .analisis-content {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            max-width: 500px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+        
+        .analisis-content h2 {
+            margin: 0 0 20px 0;
+            color: #28a745;
+            font-size: 24px;
+        }
+        
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 6px solid #f3f3f3;
+            border-top: 6px solid #28a745;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .progress-bar-container {
+            width: 100%;
+            height: 30px;
+            background: #f0f0f0;
+            border-radius: 15px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+        
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #28a745, #20c997);
+            width: 0%;
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        
+        .analisis-mensaje {
+            color: #666;
+            font-size: 16px;
+            margin: 10px 0;
+            min-height: 24px;
+        }
+        
+        /* Ayuda */
+        .help-panel {
+            position: absolute;
+            top: 70px;
+            left: 10px;
+            z-index: 1000;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            font-size: 13px;
+            max-width: 250px;
+        }
+        
+        .help-panel h3 {
+            font-size: 14px;
+            margin-bottom: 10px;
+            color: #007bff;
+        }
+        
+        .help-panel ul {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .help-panel li {
+            padding: 4px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .help-panel li:last-child {
+            border-bottom: none;
+        }
+        
+        /* ===== ANIMACIONES SMOOTH DE FUEGO ===== */
+        
+        /* Animación de pulsación para el fuego */
+        @keyframes fire-pulse {
+            0%, 100% {
+                opacity: 0.6;
+                filter: brightness(1);
+            }
+            50% {
+                opacity: 0.75;
+                filter: brightness(1.2);
+            }
+        }
+        
+        /* Animación de parpadeo sutil */
+        @keyframes fire-flicker {
+            0%, 100% {
+                filter: brightness(1) hue-rotate(0deg);
+            }
+            25% {
+                filter: brightness(1.1) hue-rotate(-5deg);
+            }
+            75% {
+                filter: brightness(0.95) hue-rotate(5deg);
+            }
+        }
+        
+        /* Animación de crecimiento */
+        @keyframes fire-grow {
+            from {
+                transform: scale(0.8);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 0.6;
+            }
+        }
+        
+        /* ===== SISTEMA DE ALERTAS =====  */
+        
+        .alert-container {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            z-index: 2000;
+            width: 350px;
+            max-height: 80vh;
+            overflow-y: auto;
+            pointer-events: none;
+        }
+        
+        .fire-alert {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+            pointer-events: all;
+            animation: slideInRight 0.3s ease-out;
+            position: relative;
+            border-left: 5px solid;
+        }
+        
+        .fire-alert.risk-BAJO {
+            border-left-color: #4CAF50;
+        }
+        
+        .fire-alert.risk-MEDIO {
+            border-left-color: #FFC107;
+        }
+        
+        .fire-alert.risk-ALTO {
+            border-left-color: #FF9800;
+        }
+        
+        .fire-alert.risk-CRÍTICO {
+            border-left-color: #F44336;
+            animation: slideInRight 0.3s ease-out, alertPulse 1s ease-in-out infinite;
+        }
+        
+        @keyframes slideInRight {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        @keyframes alertPulse {
+            0%, 100% {
+                box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+            }
+            50% {
+                box-shadow: 0 4px 24px rgba(244,67,54,0.6);
+            }
+        }
+        
+        .alert-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .alert-title {
+            font-weight: bold;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .alert-close {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: #999;
+            transition: color 0.2s;
+        }
+        
+        .alert-close:hover {
+            color: #333;
+        }
+        
+        .alert-body {
+            font-size: 13px;
+            color: #555;
+        }
+        
+        .alert-body div {
+            margin: 5px 0;
+        }
+        
+        .alert-risk {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        
+        .alert-risk.BAJO {
+            background: #4CAF50;
+            color: white;
+        }
+        
+        .alert-risk.MEDIO {
+            background: #FFC107;
+            color: #333;
+        }
+        
+        .alert-risk.ALTO {
+            background: #FF9800;
+            color: white;
+        }
+        
+        .alert-risk.CRÍTICO {
+            background: #F44336;
+            color: white;
+        }
+        
+        /* ===== ANIMACIÓN FUEGO ORGÁNICO ===== */
+        @keyframes fire-pulse {
+            0%, 100% {
+                opacity: 0.4;
+                filter: blur(0px) brightness(1);
+            }
+            50% {
+                opacity: 0.6;
+                filter: blur(3px) brightness(1.2);
+            }
+        }
+        
+        @keyframes fire-flicker {
+            0%, 100% {
+                transform: scale(1);
+            }
+            25% {
+                transform: scale(1.02);
+            }
+            50% {
+                transform: scale(0.98);
+            }
+            75% {
+                transform: scale(1.01);
+            }
+        }
+        
+        .fire-polygon-organic {
+            transition: all 0.3s ease;
+            animation: fire-flicker 4s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+    <!-- Panel de control -->
+    <div class="control-panel">
+        <h1>🗺️ Mapa IGN España - Vista Híbrida</h1>
+        <button onclick="irAGalicia()">📍 Ir a Galicia</button>
+    </div>
+    
+    <!-- Panel de información -->
+    <div class="info-panel" id="info">
+        Zoom: 15 | Centro: Cargando...
+    </div>
+    
+    <!-- Panel de coordenadas -->
+    <div class="coords-panel">
+        <div><strong>📍 Coordenadas</strong></div>
+        <div id="coords-lat">Lat: -</div>
+        <div id="coords-lon">Lon: -</div>
+        <div id="coords-zoom">Zoom: -</div>
+        <div id="coords-escala">Escala: -</div>
+    </div>
+    
+    <!-- Panel de ayuda -->
+    <div class="help-panel">
+        <h3>⌨️ Controles</h3>
+        <ul>
+            <li>🖱️ Arrastrar: Mover mapa</li>
+            <li>🖱️ Rueda: Zoom</li>
+            <li>🖱️ Doble click: Zoom in</li>
+            <li>⌨️ +/- : Zoom in/out</li>
+            <li>⌨️ G: Ir a Galicia</li>
+            <li>📍 Click en "Seleccionar Zona"</li>
+            <li>🔲 Drag para definir área</li>
+        </ul>
+    </div>
+    
+    <!-- Botón de herramienta de selección -->
+    <div class="tool-button" id="tool-select" onclick="activarSeleccion()">
+        📍 Seleccionar Zona de Patrullaje
+    </div>
+    
+    <!-- Selector de modo de dibujo -->
+    <div class="mode-selector" id="mode-selector">
+        <h4>🎨 Modo de Dibujo:</h4>
+        <div class="mode-buttons">
+            <button id="mode-rect" class="active" onclick="cambiarModo('rectangulo')">
+                📐 Rectángulo
+            </button>
+            <button id="mode-free" onclick="cambiarModo('mano_alzada')">
+                ✏️ Mano Alzada
+            </button>
+        </div>
+    </div>
+    
+    <!-- Panel de zona de patrullaje -->
+    <div class="zona-panel" id="zona-panel">
+        <h3>✅ Zona de Patrullaje Definida</h3>
+        <div class="zona-info" id="zona-info">
+            <div><strong>Área:</strong> <span id="zona-area">-</span> km²</div>
+            <div><strong>Lat:</strong> <span id="zona-lat">-</span></div>
+            <div><strong>Lon:</strong> <span id="zona-lon">-</span></div>
+            <div><strong>Dimensiones:</strong> <span id="zona-dims">-</span></div>
+        </div>
+        <div class="zona-botones">
+            <button class="btn-confirmar" onclick="confirmarZona()">✓ Confirmar</button>
+            <button class="btn-editar" onclick="editarZona()">✏️ Editar</button>
+            <button class="btn-cancelar" onclick="cancelarZona()">✕ Cancelar</button>
+        </div>
+        <div class="zona-botones" style="margin-top: 8px;">
+            <button class="btn-cancelar" onclick="borrarPatrullaje()" style="width: 100%;">
+                🗑️ Borrar Patrullaje Actual
+            </button>
+        </div>
+    </div>
+    
+    <!-- Mapa -->
+    <div id="map"></div>
+    
+    <!-- Contenedor de alertas de fuego -->
+    <div class="alert-container" id="alert-container">
+        <!-- Las alertas se añadirán aquí dinámicamente -->
+    </div>
+    
+    <!-- Panel de control de fuego -->
+    <div class="fuego-panel">
+        <h3>🔥 Simulación de Fuego</h3>
+        <div class="fuego-buttons">
+            <button class="btn-fire" onclick="iniciarFuegoClick()">🔥 Iniciar Fuego</button>
+            <button class="btn-pause" onclick="pausarFuego()">⏸️ Pausar</button>
+            <button class="btn-pause" onclick="reanudarFuego()">▶️ Reanudar</button>
+            <button class="btn-reset" onclick="resetFuego()">🔄 Reset</button>
+        </div>
+        <div class="fuego-stats" id="fuego-stats">
+            <div><strong>Estado:</strong> Inactivo</div>
+            <div><strong>Focos:</strong> 0</div>
+            <div><strong>Área quemada:</strong> 0.000 km²</div>
+            <div><strong>Intensidad máx:</strong> 0</div>
+        </div>
+        <div class="fuego-meteo" id="fuego-meteo" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #ddd; display: none;">
+            <div style="font-size: 12px; font-weight: bold; margin-bottom: 5px; color: #555;">🌡️ Condiciones Meteorológicas:</div>
+            <div style="font-size: 11px;"><strong>Temperatura:</strong> <span id="meteo-temp">--°C</span></div>
+            <div style="font-size: 11px;"><strong>Humedad:</strong> <span id="meteo-humidity">--%</span></div>
+            <div style="font-size: 11px;"><strong>Viento:</strong> <span id="meteo-wind">-- km/h (--)</span></div>
+            <div style="font-size: 11px; margin-top: 5px;"><strong>Factor propagación:</strong> <span id="meteo-factor" style="color: #d9534f; font-weight: bold;">--x</span></div>
+        </div>
+    </div>
+    
+    <!-- Modal de análisis de terreno -->
+    <div class="analisis-modal" id="analisis-modal">
+        <div class="analisis-content">
+            <h2>🔬 Analizando Terreno</h2>
+            <div class="spinner"></div>
+            <div class="progress-bar-container">
+                <div class="progress-bar" id="progress-bar">0%</div>
+            </div>
+            <div class="analisis-mensaje" id="analisis-mensaje">
+                Preparando análisis...
+            </div>
+        </div>
+    </div>
+    
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // ===== CONFIGURACIÓN =====
+        
+        // Coordenadas iniciales: Pobra do Caramiñal, Rías Baixas, Galicia
+        const LAT_GALICIA = 42.6017;
+        const LON_GALICIA = -8.9342;
+        const ZOOM_INICIAL = 15;
+        
+        // ===== INICIALIZAR MAPA =====
+        
+        // Crear mapa centrado en Galicia con optimizaciones
+        const map = L.map('map', {
+            center: [LAT_GALICIA, LON_GALICIA],
+            zoom: ZOOM_INICIAL,
+            zoomControl: true,
+            attributionControl: true,
+            preferCanvas: true,        // Usar canvas en vez de SVG (más rápido)
+            zoomAnimation: true,       // Animación suave de zoom
+            fadeAnimation: true,       // Fade suave de tiles
+            markerZoomAnimation: true,
+            inertia: true,            // Inercia al arrastrar
+            worldCopyJump: false,
+            maxBoundsViscosity: 1.0
+        });
+        
+        // ===== CAPAS DE TILES DEL IGN =====
+        
+        // Ortofoto PNOA de alta calidad con optimizaciones
+        const capaOrtofoto = L.tileLayer('https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{-y}.jpeg', {
+            attribution: '© <a href="https://www.ign.es">IGN España - PNOA</a>',
+            maxZoom: 20,
+            minZoom: 5,
+            tms: true,
+            keepBuffer: 8,           // Mantener más tiles en memoria
+            updateWhenZooming: false, // No actualizar durante zoom (evita grises)
+            updateWhenIdle: true,     // Actualizar cuando termina el movimiento
+            tileSize: 256,
+            crossOrigin: true
+        });
+        
+        // Capa de etiquetas optimizada
+        const capaEtiquetas = L.tileLayer('https://tms-ign-base.idee.es/1.0.0/IGNBaseOrto/{z}/{x}/{-y}.png', {
+            attribution: '',
+            maxZoom: 20,
+            minZoom: 5,
+            tms: true,
+            opacity: 1.0,
+            keepBuffer: 8,
+            updateWhenZooming: false,
+            updateWhenIdle: true,
+            tileSize: 256,
+            crossOrigin: true
+        });
+        
+        // ===== VARIABLES GLOBALES =====
+        
+        let capaActual = 'hibrido';
+        
+        // Variables de selección de zona
+        let modoSeleccion = false;
+        let modoDibujo = 'rectangulo';  // 'rectangulo' o 'mano_alzada'
+        let zonaPatrullaje = null;      // Rectángulo o Polígono L.polygon
+        let zonaData = null;            // Datos de la zona
+        let simulationBounds = null;    // Bounds REALES del simulador (para conversión grid→GPS)
+        let gridSize = 50;              // Tamaño del grid {bounds, area, etc}
+        let rectanguloDibujando = null;
+        
+        // Variables para mano alzada
+        let puntosLibres = [];          // Array de LatLng
+        let poligonoTemporal = null;
+        
+        // ===== FUNCIONES =====
+        
+        function cambiarCapa(tipoCapa) {
+            // Función legacy - ya no se usa, siempre híbrido
+            console.log('Capa fija en híbrido');
+        }
+        
+        function irAGalicia() {
+            map.flyTo([LAT_GALICIA, LON_GALICIA], 15, {
+                duration: 1.5
+            });
+        }
+        
+        // ===== FUNCIONES DE SELECCIÓN DE ZONA =====
+        
+        function cambiarModo(modo) {
+            modoDibujo = modo;
+            
+            // Actualizar botones
+            document.querySelectorAll('.mode-buttons button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            if (modo === 'rectangulo') {
+                document.getElementById('mode-rect').classList.add('active');
+                console.log('📐 Modo: RECTÁNGULO');
+            } else {
+                document.getElementById('mode-free').classList.add('active');
+                console.log('✏️ Modo: MANO ALZADA');
+            }
+        }
+        
+        function activarSeleccion() {
+            modoSeleccion = !modoSeleccion;
+            const btn = document.getElementById('tool-select');
+            const modeSelector = document.getElementById('mode-selector');
+            
+            if (modoSeleccion) {
+                btn.classList.add('active');
+                btn.textContent = '✓ Modo Selección ACTIVO - Dibuja en el mapa';
+                modeSelector.classList.add('visible');
+                map.dragging.disable();  // Desactivar pan
+                document.body.style.cursor = 'crosshair';
+                console.log('🎯 Modo selección activado');
+            } else {
+                btn.classList.remove('active');
+                btn.textContent = '📍 Seleccionar Zona de Patrullaje';
+                modeSelector.classList.remove('visible');
+                map.dragging.enable();   // Reactivar pan
+                document.body.style.cursor = 'default';
+                console.log('🎯 Modo selección desactivado');
+            }
+        }
+        
+        function calcularAreaZona(boundsOrPolygon) {
+            // Si es un polígono (array de puntos)
+            if (Array.isArray(boundsOrPolygon)) {
+                return calcularAreaPoligono(boundsOrPolygon);
+            }
+            
+            // Si es un bounds (rectángulo)
+            const bounds = boundsOrPolygon;
+            const latDiff = bounds.getNorth() - bounds.getSouth();
+            const lonDiff = bounds.getEast() - bounds.getWest();
+            
+            // A esta latitud (Galicia ~42°N)
+            const kmPorGradoLat = 111.0;
+            const kmPorGradoLon = 111.0 * Math.cos(bounds.getCenter().lat * Math.PI / 180);
+            
+            const alto_km = latDiff * kmPorGradoLat;
+            const ancho_km = lonDiff * kmPorGradoLon;
+            const area_km2 = alto_km * ancho_km;
+            
+            return {
+                area: area_km2,
+                ancho: ancho_km,
+                alto: alto_km
+            };
+        }
+        
+        function calcularAreaPoligono(puntos) {
+            // Algoritmo de Shoelace para área de polígono
+            if (puntos.length < 3) {
+                return { area: 0, ancho: 0, alto: 0 };
+            }
+            
+            // Convertir a coordenadas planas (aproximación)
+            const latPromedio = puntos.reduce((sum, p) => sum + p.lat, 0) / puntos.length;
+            const kmPorGradoLat = 111.0;
+            const kmPorGradoLon = 111.0 * Math.cos(latPromedio * Math.PI / 180);
+            
+            // Convertir puntos a km
+            const puntosKm = puntos.map(p => ({
+                x: p.lng * kmPorGradoLon,
+                y: p.lat * kmPorGradoLat
+            }));
+            
+            // Fórmula de Shoelace
+            let area = 0;
+            for (let i = 0; i < puntosKm.length; i++) {
+                const j = (i + 1) % puntosKm.length;
+                area += puntosKm[i].x * puntosKm[j].y;
+                area -= puntosKm[j].x * puntosKm[i].y;
+            }
+            area = Math.abs(area) / 2;
+            
+            // Calcular dimensiones (bounding box)
+            const lats = puntos.map(p => p.lat);
+            const lons = puntos.map(p => p.lng);
+            const minLat = Math.min(...lats);
+            const maxLat = Math.max(...lats);
+            const minLon = Math.min(...lons);
+            const maxLon = Math.max(...lons);
+            
+            const alto_km = (maxLat - minLat) * kmPorGradoLat;
+            const ancho_km = (maxLon - minLon) * kmPorGradoLon;
+            
+            return {
+                area: area,
+                ancho: ancho_km,
+                alto: alto_km
+            };
+        }
+        
+        function mostrarPanelZona(boundsOrPolygon, puntos) {
+            const stats = calcularAreaZona(boundsOrPolygon);
+            
+            let center, bounds_info;
+            
+            // Si es polígono
+            if (Array.isArray(boundsOrPolygon)) {
+                const lats = puntos.map(p => p.lat);
+                const lons = puntos.map(p => p.lng);
+                center = {
+                    lat: (Math.min(...lats) + Math.max(...lats)) / 2,
+                    lng: (Math.min(...lons) + Math.max(...lons)) / 2
+                };
+                bounds_info = {
+                    north: Math.max(...lats),
+                    south: Math.min(...lats),
+                    east: Math.max(...lons),
+                    west: Math.min(...lons)
+                };
+            } else {
+                // Si es bounds (rectángulo)
+                const bounds = boundsOrPolygon;
+                center = bounds.getCenter();
+                bounds_info = {
+                    north: bounds.getNorth(),
+                    south: bounds.getSouth(),
+                    east: bounds.getEast(),
+                    west: bounds.getWest()
+                };
+            }
+            
+            // Actualizar panel
+            document.getElementById('zona-area').textContent = stats.area.toFixed(3);
+            document.getElementById('zona-lat').textContent = 
+                `${bounds_info.south.toFixed(5)}° - ${bounds_info.north.toFixed(5)}°`;
+            document.getElementById('zona-lon').textContent = 
+                `${bounds_info.west.toFixed(5)}° - ${bounds_info.east.toFixed(5)}°`;
+            document.getElementById('zona-dims').textContent = 
+                `${stats.ancho.toFixed(2)} × ${stats.alto.toFixed(2)} km`;
+            
+            // Mostrar panel
+            document.getElementById('zona-panel').classList.add('visible');
+            
+            // Guardar datos
+            zonaData = {
+                tipo: Array.isArray(boundsOrPolygon) ? 'poligono' : 'rectangulo',
+                bounds: bounds_info,
+                center: {
+                    lat: center.lat,
+                    lon: center.lng
+                },
+                area_km2: stats.area,
+                ancho_km: stats.ancho,
+                alto_km: stats.alto
+            };
+            
+            // Si es polígono, guardar puntos
+            if (Array.isArray(boundsOrPolygon)) {
+                zonaData.puntos = puntos.map(p => ({
+                    lat: p.lat,
+                    lon: p.lng
+                }));
+            }
+            
+            console.log('📍 Zona definida:', zonaData);
+        }
+        
+        function confirmarZona() {
+            if (zonaData) {
+                console.log('✅ Confirmando zona...');
+                
+                // Enviar al backend vía WebSocket
+                if (socketConnected && socket) {
+                    socket.emit('zona_confirmada', {
+                        data: zonaData
+                    });
+                    console.log('📤 Zona enviada al backend');
+                } else {
+                    console.warn('⚠️  No hay conexión con el backend');
+                }
+                
+                // Cambiar color del rectángulo/polígono a verde
+                if (zonaPatrullaje) {
+                    zonaPatrullaje.setStyle({
+                        color: '#28a745',
+                        fillColor: '#28a745'
+                    });
+                }
+                
+                alert('✅ Zona de patrullaje confirmada!\n\n' +
+                      `Área: ${zonaData.area_km2.toFixed(3)} km²\n` +
+                      `Centro: ${zonaData.center.lat.toFixed(4)}°, ${zonaData.center.lon.toFixed(4)}°\n\n` +
+                      'Datos guardados en el backend.');
+                
+                // Desactivar modo selección
+                if (modoSeleccion) {
+                    activarSeleccion();
+                }
+            }
+        }
+        
+        function editarZona() {
+            console.log('✏️ Editando zona...');
+            cancelarZona();
+            activarSeleccion();
+        }
+        
+        function cancelarZona() {
+            console.log('❌ Zona cancelada');
+            
+            // Remover rectángulo
+            if (zonaPatrullaje) {
+                map.removeLayer(zonaPatrullaje);
+                zonaPatrullaje = null;
+            }
+            
+            // Limpiar datos
+            zonaData = null;
+            
+            // Ocultar panel
+            document.getElementById('zona-panel').classList.remove('visible');
+            
+            // Desactivar modo selección
+            if (modoSeleccion) {
+                activarSeleccion();
+            }
+        }
+        
+        function borrarPatrullaje() {
+            if (!zonaData) {
+                alert('⚠️ No hay patrullaje activo para borrar');
+                return;
+            }
+            
+            if (confirm('¿Estás seguro de que quieres BORRAR el patrullaje actual?\n\nEsta acción se notificará al backend y a todos los clientes conectados.')) {
+                console.log('🗑️ Borrando patrullaje actual...');
+                
+                // Enviar al backend
+                if (socketConnected && socket) {
+                    socket.emit('limpiar_zona');
+                    console.log('📤 Señal de borrado enviada al backend');
+                }
+                
+                // Limpiar localmente
+                if (zonaPatrullaje) {
+                    map.removeLayer(zonaPatrullaje);
+                    zonaPatrullaje = null;
+                }
+                
+                zonaData = null;
+                
+                // Ocultar panel
+                document.getElementById('zona-panel').classList.remove('visible');
+                
+                console.log('✅ Patrullaje borrado');
+                alert('✅ Patrullaje borrado correctamente');
+            }
+        }
+        
+        function actualizarInfo() {
+            const center = map.getCenter();
+            const zoom = map.getZoom();
+            
+            // Panel inferior
+            const info = `Zoom: ${zoom} | Centro: ${center.lat.toFixed(4)}°N, ${Math.abs(center.lng).toFixed(4)}°W | Vista: HÍBRIDA`;
+            document.getElementById('info').textContent = info;
+            
+            // Panel de coordenadas
+            document.getElementById('coords-lat').textContent = `Lat: ${center.lat.toFixed(6)}°`;
+            document.getElementById('coords-lon').textContent = `Lon: ${center.lng.toFixed(6)}°`;
+            document.getElementById('coords-zoom').textContent = `Zoom: ${zoom}`;
+            
+            // Calcular escala aproximada
+            const escalaMetros = 40075017 * Math.abs(Math.cos(center.lat * Math.PI / 180)) / Math.pow(2, zoom + 8);
+            let escalaTexto;
+            if (escalaMetros < 1000) {
+                escalaTexto = `${Math.round(escalaMetros)} m`;
+            } else {
+                escalaTexto = `${(escalaMetros / 1000).toFixed(1)} km`;
+            }
+            document.getElementById('coords-escala').textContent = `Escala: ~${escalaTexto}`;
+        }
+        
+        // ===== EVENT LISTENERS =====
+        
+        // Actualizar info cuando se mueve el mapa
+        map.on('moveend', actualizarInfo);
+        map.on('zoomend', actualizarInfo);
+        
+        // Variables para dibujar
+        let startPoint = null;
+        let dibujando = false;
+        
+        // ===== VARIABLES DE FUEGO =====
+        let fuegoMarkers = {};  // {key: marker}
+        let fuegoPolygon = null;  // Polígono que representa la masa de fuego
+        let firePolygon = null;   // Polígono orgánico NUEVO
+        let fuegoPoints = [];     // Puntos de focos activos
+        
+        // ===== DRONES =====
+        let droneMarkers = {};    // {id: {marker, path, popup}}
+        let droneStates = {};     // {id: state_data}
+        let baseMarker = null;    // Marcador de la base 🏠
+        let fuegoActivo = false;
+        let modoIniciarFuego = false;
+        
+        // Mouse down - iniciar selección
+        map.on('mousedown', function(e) {
+            if (modoSeleccion) {
+                dibujando = true;
+                startPoint = e.latlng;
+                
+                if (modoDibujo === 'rectangulo') {
+                    // Remover rectángulo anterior si existe
+                    if (rectanguloDibujando) {
+                        map.removeLayer(rectanguloDibujando);
+                    }
+                } else {
+                    // Mano alzada - iniciar array de puntos
+                    puntosLibres = [e.latlng];
+                    if (poligonoTemporal) {
+                        map.removeLayer(poligonoTemporal);
+                    }
+                }
+            }
+        });
+        
+        // Mouse move - dibujar
+        map.on('mousemove', function(e) {
+            if (modoSeleccion && dibujando) {
+                
+                if (modoDibujo === 'rectangulo') {
+                    // RECTÁNGULO
+                    const bounds = L.latLngBounds(startPoint, e.latlng);
+                    
+                    if (rectanguloDibujando) {
+                        map.removeLayer(rectanguloDibujando);
+                    }
+                    
+                    rectanguloDibujando = L.rectangle(bounds, {
+                        color: '#007bff',
+                        fillColor: '#007bff',
+                        fillOpacity: 0.2,
+                        weight: 2,
+                        dashArray: '5, 5'
+                    }).addTo(map);
+                    
+                } else {
+                    // MANO ALZADA
+                    puntosLibres.push(e.latlng);
+                    
+                    // Dibujar polígono temporal
+                    if (poligonoTemporal) {
+                        map.removeLayer(poligonoTemporal);
+                    }
+                    
+                    if (puntosLibres.length > 2) {
+                        poligonoTemporal = L.polygon(puntosLibres, {
+                            color: '#007bff',
+                            fillColor: '#007bff',
+                            fillOpacity: 0.2,
+                            weight: 3
+                        }).addTo(map);
+                    } else if (puntosLibres.length > 1) {
+                        // Si solo hay 2 puntos, dibujar línea
+                        poligonoTemporal = L.polyline(puntosLibres, {
+                            color: '#007bff',
+                            weight: 3
+                        }).addTo(map);
+                    }
+                }
+            }
+        });
+        
+        // Mouse up - finalizar selección
+        map.on('mouseup', function(e) {
+            if (modoSeleccion && dibujando) {
+                dibujando = false;
+                
+                if (modoDibujo === 'rectangulo') {
+                    // RECTÁNGULO
+                    const endPoint = e.latlng;
+                    const bounds = L.latLngBounds(startPoint, endPoint);
+                    
+                    if (rectanguloDibujando) {
+                        map.removeLayer(rectanguloDibujando);
+                        rectanguloDibujando = null;
+                    }
+                    
+                    const stats = calcularAreaZona(bounds);
+                    if (stats.area < 0.001) {
+                        console.log('⚠️ Área muy pequeña');
+                        startPoint = null;
+                        return;
+                    }
+                    
+                    if (zonaPatrullaje) {
+                        map.removeLayer(zonaPatrullaje);
+                    }
+                    
+                    zonaPatrullaje = L.rectangle(bounds, {
+                        color: '#ffc107',
+                        fillColor: '#ffc107',
+                        fillOpacity: 0.3,
+                        weight: 3
+                    }).addTo(map);
+                    
+                    mostrarPanelZona(bounds);
+                    
+                    console.log(`✅ Rectángulo: ${stats.area.toFixed(3)} km²`);
+                    
+                } else {
+                    // MANO ALZADA
+                    if (poligonoTemporal) {
+                        map.removeLayer(poligonoTemporal);
+                        poligonoTemporal = null;
+                    }
+                    
+                    if (puntosLibres.length < 3) {
+                        console.log('⚠️ Dibuja un polígono con al menos 3 puntos');
+                        puntosLibres = [];
+                        return;
+                    }
+                    
+                    const stats = calcularAreaPoligono(puntosLibres);
+                    if (stats.area < 0.001) {
+                        console.log('⚠️ Área muy pequeña');
+                        puntosLibres = [];
+                        return;
+                    }
+                    
+                    if (zonaPatrullaje) {
+                        map.removeLayer(zonaPatrullaje);
+                    }
+                    
+                    zonaPatrullaje = L.polygon(puntosLibres, {
+                        color: '#ffc107',
+                        fillColor: '#ffc107',
+                        fillOpacity: 0.3,
+                        weight: 3
+                    }).addTo(map);
+                    
+                    mostrarPanelZona(puntosLibres, puntosLibres);
+                    
+                    console.log(`✅ Polígono libre: ${stats.area.toFixed(3)} km² (${puntosLibres.length} puntos)`);
+                    puntosLibres = [];
+                }
+                
+                startPoint = null;
+            }
+        });
+        
+        // Click en el mapa (para debug)
+        map.on('click', function(e) {
+            if (modoIniciarFuego && !modoSeleccion) {
+                // Iniciar fuego en click
+                const lat = e.latlng.lat;
+                const lon = e.latlng.lng;
+                
+                fetch('http://localhost:5000/api/fuego/iniciar', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        lat: lat,
+                        lon: lon,
+                        intensidad: 100.0
+                    })
+                })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        console.log(`🔥 Fuego iniciado en ${lat.toFixed(4)}, ${lon.toFixed(4)}`);
+                    } else {
+                        alert('⚠️ ' + data.error);
+                    }
+                });
+                
+                // Desactivar modo
+                modoIniciarFuego = false;
+                document.body.style.cursor = 'default';
+            } else if (!modoSeleccion) {
+                console.log(`Click en: ${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`);
+            }
+        });
+        
+        // ===== INICIALIZACIÓN =====
+        
+        // Cargar SOLO capa híbrida (ortofoto + etiquetas)
+        capaOrtofoto.addTo(map);
+        capaEtiquetas.addTo(map);
+        
+        // Actualizar info inicial
+        actualizarInfo();
+        
+        // Añadir escala
+        L.control.scale({
+            imperial: false,
+            metric: true,
+            position: 'bottomleft'
+        }).addTo(map);
+        
+        console.log('🗺️ Mapa IGN España inicializado');
+        console.log(`📍 Centro: ${LAT_GALICIA}°N, ${LON_GALICIA}°W`);
+        console.log(`🔍 Zoom: ${ZOOM_INICIAL}`);
+        
+        // ===== CONEXIÓN WEBSOCKET CON BACKEND =====
+        
+        let socket = null;
+        let socketConnected = false;
+        
+        function conectarBackend() {
+            console.log('🔌 Conectando al backend...');
+            
+            // Socket.IO client
+            socket = io('http://localhost:5000', {
+                transports: ['websocket', 'polling']
+            });
+            
+            // Eventos de conexión
+            socket.on('connect', function() {
+                socketConnected = true;
+                console.log('✅ Conectado al backend!');
+                console.log(`   Socket ID: ${socket.id}`);
+            });
+            
+            socket.on('disconnect', function() {
+                socketConnected = false;
+                console.log('❌ Desconectado del backend');
+            });
+            
+            socket.on('conexion_ok', function(data) {
+                console.log('📨 Backend:', data.mensaje);
+            });
+            
+            // Eventos de zona
+            socket.on('zona_actual', function(data) {
+                console.log('📍 Zona actual recibida del backend');
+                console.log(data.data);
+            });
+            
+            socket.on('zona_confirmada_ok', function(data) {
+                console.log('✅ BACKEND: Zona confirmada y guardada!');
+                console.log(data.data);
+            });
+            
+            socket.on('nueva_zona_activa', function(data) {
+                console.log('🔔 Notificación: Nueva zona activa');
+                console.log(data.data);
+            });
+            
+            socket.on('zona_limpiada', function(data) {
+                console.log('🗑️ Zona limpiada (notificación del backend)');
+                
+                // Limpiar zona visual localmente
+                if (zonaPatrullaje) {
+                    map.removeLayer(zonaPatrullaje);
+                    zonaPatrullaje = null;
+                }
+                
+                zonaData = null;
+                
+                // Ocultar panel
+                document.getElementById('zona-panel').classList.remove('visible');
+                
+                // Notificar al usuario
+                alert('🗑️ El patrullaje ha sido borrado');
+            });
+            
+            socket.on('error', function(data) {
+                console.error('❌ Error del backend:', data.mensaje);
+                alert('Error: ' + data.mensaje);
+            });
+            
+            // ===== EVENTOS DE FUEGO =====
+            
+            socket.on('fuego_iniciado', function(data) {
+                console.log('🔥 Fuego iniciado:', data);
+            });
+            
+            socket.on('fuego_update', function(data) {
+                console.log('🔥 fuego_update recibido:', data.focos.length, 'focos');
+                
+                // Actualizar markers de fuego en el mapa
+                actualizarFuegoEnMapa(data.focos);
+                
+                // Actualizar polígono orgánico del fuego
+                if (data.polygon && data.polygon.length > 0) {
+                    actualizarPoligonoFuego(data.polygon);
+                }
+                
+                // Actualizar stats
+                if (data.stats) {
+                    actualizarFuegoStats(data.stats);
+                }
+                
+                // Actualizar drones (si existen)
+                if (data.drones) {
+                    actualizarDronesEnMapa(data.drones);
+                }
+            });
+            
+            socket.on('fuego_pausado', function() {
+                console.log('⏸️ Fuego pausado');
+            });
+            
+            socket.on('fuego_reanudado', function() {
+                console.log('▶️ Fuego reanudado');
+            });
+            
+            socket.on('fuego_reset', function() {
+                console.log('🔄 Fuego reseteado');
+                limpiarFuegoDelMapa();
+            });
+            
+            // ===== EVENTO DE METEOROLOGÍA =====
+            
+            socket.on('meteorologia_actualizada', function(data) {
+                console.log('🌡️ Meteorología actualizada:', data);
+                actualizarMeteoPanel(data.data, data.factors);
+            });
+            
+            // ===== EVENTOS DE DRONES =====
+            
+            socket.on('drones_creados', function(data) {
+                console.log('🚁 Drones creados:', data);
+                console.log(`   ${data.drones.length} drones desplegados`);
+                
+                // Guardar bounds REALES del simulador
+                if (data.simulation_bounds) {
+                    simulationBounds = data.simulation_bounds;
+                    gridSize = data.grid_size || 50;
+                    console.log('🗺️  Bounds de simulación guardados:', simulationBounds);
+                }
+                
+                // Inicializar drones en el mapa
+                data.drones.forEach(drone => {
+                    crearDroneEnMapa(drone);
+                    
+                    // Si es Baba Yaga, crear marcador de BASE
+                    if (drone.type === 'babayaga') {
+                        crearMarcadorBase(drone.position);
+                    }
+                });
+            });
+            
+            socket.on('fire_alert', function(alert) {
+                console.log('🚨 ALERTA DE FUEGO:', alert);
+                mostrarAlerta(alert);
+            });
+            
+            socket.on('drones_only_update', function(data) {
+                // Actualizar solo drones (sin fuego)
+                if (data.drones) {
+                    actualizarDronesEnMapa(data.drones);
+                }
+            });
+            
+            // ===== EVENTOS DE ANÁLISIS DE TERRENO =====
+            
+            socket.on('analisis_iniciado', function(data) {
+                console.log('🔬 Análisis de terreno iniciado');
+                mostrarModalAnalisis();
+                actualizarProgreso(0, data.mensaje);
+            });
+            
+            socket.on('analisis_progreso', function(data) {
+                console.log(`🔬 Progreso: ${data.progreso}% - ${data.mensaje}`);
+                actualizarProgreso(data.progreso, data.mensaje);
+            });
+            
+            socket.on('analisis_completado', function(data) {
+                console.log('✅ Análisis completado!', data);
+                actualizarProgreso(100, data.mensaje);
+                
+                // Cerrar modal después de 1 segundo
+                setTimeout(() => {
+                    ocultarModalAnalisis();
+                }, 1000);
+            });
+            
+            socket.on('analisis_error', function(data) {
+                console.error('❌ Error en análisis:', data.mensaje);
+                actualizarProgreso(100, '⚠️ ' + data.mensaje);
+                
+                // Cerrar modal después de 2 segundos
+                setTimeout(() => {
+                    ocultarModalAnalisis();
+                }, 2000);
+            });
+        }
+        
+        // Conectar al cargar
+        conectarBackend();
+        
+        // ===== FUNCIONES DE MODAL DE ANÁLISIS =====
+        
+        function mostrarModalAnalisis() {
+            document.getElementById('analisis-modal').classList.add('visible');
+        }
+        
+        function ocultarModalAnalisis() {
+            document.getElementById('analisis-modal').classList.remove('visible');
+        }
+        
+        function actualizarProgreso(porcentaje, mensaje) {
+            const progressBar = document.getElementById('progress-bar');
+            const mensajeDiv = document.getElementById('analisis-mensaje');
+            
+            progressBar.style.width = porcentaje + '%';
+            progressBar.textContent = porcentaje + '%';
+            mensajeDiv.textContent = mensaje;
+        }
+        
+        // ===== FUNCIONES DE FUEGO =====
+        
+        function iniciarFuegoClick() {
+            if (!zonaData) {
+                alert('⚠️ Primero define una zona de patrullaje');
+                return;
+            }
+            
+            modoIniciarFuego = !modoIniciarFuego;
+            
+            if (modoIniciarFuego) {
+                document.body.style.cursor = 'crosshair';
+                alert('🔥 Click en el mapa para iniciar fuego\n\nClick nuevamente en el botón para cancelar');
+                console.log('🔥 Modo iniciar fuego activado');
+            } else {
+                document.body.style.cursor = 'default';
+                console.log('❌ Modo iniciar fuego desactivado');
+            }
+        }
+        
+        function pausarFuego() {
+            fetch('http://localhost:5000/api/fuego/pausar', {
+                method: 'POST'
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    console.log('⏸️ Fuego pausado');
+                }
+            });
+        }
+        
+        function reanudarFuego() {
+            fetch('http://localhost:5000/api/fuego/reanudar', {
+                method: 'POST'
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    console.log('▶️ Fuego reanudado');
+                }
+            });
+        }
+        
+        function resetFuego() {
+            if (confirm('¿Resetear la simulación de fuego?')) {
+                fetch('http://localhost:5000/api/fuego/reset', {
+                    method: 'POST'
+                })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        console.log('🔄 Fuego reseteado');
+                        limpiarFuegoDelMapa();
+                    }
+                });
+            }
+        }
+        
+        function actualizarPoligonoFuego(polygonPoints) {
+            // Limpiar polígono anterior
+            if (firePolygon) {
+                map.removeLayer(firePolygon);
+                firePolygon = null;
+            }
+            
+            if (!polygonPoints || polygonPoints.length < 3) {
+                return;
+            }
+            
+            // Convertir a formato Leaflet
+            const latLngs = polygonPoints.map(p => [p.lat, p.lon]);
+            
+            // Crear polígono con estilo orgánico BRUTAL
+            firePolygon = L.polygon(latLngs, {
+                color: '#ff3300',        // Naranja rojizo intenso
+                weight: 4,               // Borde más grueso
+                opacity: 0.9,
+                fillColor: '#ff4500',    // Naranja fuego
+                fillOpacity: 0.5,
+                smoothFactor: 1.5,       // Suavizado intermedio (mantiene dedos)
+                className: 'fire-polygon-organic'
+            }).addTo(map);
+            
+            // Añadir borde externo "brillante"
+            L.polygon(latLngs, {
+                color: '#ffaa00',
+                weight: 8,
+                opacity: 0.3,
+                fill: false,
+                smoothFactor: 1.5,
+                className: 'fire-polygon-glow'
+            }).addTo(map);
+        }
+        
+        function actualizarFuegoEnMapa(focos) {
+            console.log(`🔥 Actualizando ${focos.length} focos en el mapa`);
+            
+            // Si hay polígono orgánico, NO renderizar focos individuales
+            if (firePolygon) {
+                console.log('🔥 Polígono orgánico activo - omitiendo markers individuales');
+                return;
+            }
+            
+            if (focos.length === 0) {
+                // Si no hay focos, limpiar todo
+                if (fuegoPolygon) {
+                    map.removeLayer(fuegoPolygon);
+                    fuegoPolygon = null;
+                }
+                fuegoPoints = [];
+                return;
+            }
+            
+            // Extraer coordenadas de todos los focos
+            fuegoPoints = focos.map(foco => [foco.lat, foco.lon]);
+            
+            // Calcular intensidad máxima y promedio
+            let intensidadMax = 0;
+            let intensidadTotal = 0;
+            focos.forEach(foco => {
+                intensidadMax = Math.max(intensidadMax, foco.intensidad);
+                intensidadTotal += foco.intensidad;
+            });
+            const intensidadPromedio = intensidadTotal / focos.length;
+            
+            // Color según intensidad promedio
+            let color, fillColor;
+            if (intensidadPromedio < 50) {
+                color = '#ff9999';      // Rojo muy claro
+                fillColor = '#ffcccc';
+            } else if (intensidadPromedio < 100) {
+                color = '#ff6b6b';      // Rojo claro
+                fillColor = '#ff9999';
+            } else if (intensidadPromedio < 150) {
+                color = '#ff4757';      // Rojo
+                fillColor = '#ff6b6b';
+            } else if (intensidadPromedio < 200) {
+                color = '#ff3838';      // Rojo oscuro
+                fillColor = '#ff4757';
+            } else {
+                color = '#ff0000';      // Rojo intenso
+                fillColor = '#ff3838';
+            }
+            
+            // Crear polígono envolvente
+            if (focos.length >= 3) {
+                // Con 3+ puntos, crear polígono convexo
+                const hull = calcularConvexHull(fuegoPoints);
+                
+                // Expandir polígono (buffer) para cubrir área completa
+                const expandedHull = expandirPoligono(hull, 0.0005); // ~50m de buffer
+                
+                console.log(`  → ${focos.length} focos: Creando polígono con ${expandedHull.length} puntos`);
+                
+                if (fuegoPolygon && fuegoPolygon.setLatLngs) {
+                    // Actualizar polígono existente (solo si es polígono)
+                    
+                    // Añadir clase de transición suave
+                    const polygonElement = fuegoPolygon.getElement();
+                    if (polygonElement) {
+                        polygonElement.style.transition = 'all 0.5s cubic-bezier(0.4, 0, 0.2, 1)';
+                    }
+                    
+                    fuegoPolygon.setLatLngs(expandedHull);
+                    fuegoPolygon.setStyle({ 
+                        fillColor: fillColor, 
+                        color: color,
+                        fillOpacity: 0.6,
+                        weight: 3
+                    });
+                } else {
+                    // Si existe pero es círculo, eliminarlo primero
+                    if (fuegoPolygon) {
+                        console.log('  → Eliminando círculo anterior, creando polígono');
+                        map.removeLayer(fuegoPolygon);
+                    } else {
+                        console.log('  → Creando polígono nuevo');
+                    }
+                    
+                    // Crear nuevo polígono
+                    fuegoPolygon = L.polygon(expandedHull, {
+                        fillColor: fillColor,
+                        color: color,
+                        fillOpacity: 0.6,
+                        weight: 3,
+                        smoothFactor: 1.5,  // Suavizar bordes
+                        className: 'fire-polygon'  // Clase CSS para animaciones
+                    }).addTo(map);
+                    
+                    // Añadir efecto de crecimiento al crear
+                    const polygonElement = fuegoPolygon.getElement();
+                    if (polygonElement) {
+                        polygonElement.style.animation = 'fire-grow 0.5s ease-out';
+                    }
+                    
+                    fuegoPolygon.bindPopup(`
+                        <strong>🔥 Masa de Fuego</strong><br>
+                        Focos activos: ${focos.length}<br>
+                        Intensidad promedio: ${intensidadPromedio.toFixed(1)}<br>
+                        Intensidad máxima: ${intensidadMax.toFixed(1)}
+                    `);
+                }
+                
+            } else if (focos.length === 2) {
+                // Con 2 puntos, crear línea gruesa (polígono rectangular)
+                const linePolygon = crearLineaGruesa(fuegoPoints[0], fuegoPoints[1], 0.0003);
+                
+                if (fuegoPolygon && fuegoPolygon.setLatLngs) {
+                    fuegoPolygon.setLatLngs(linePolygon);
+                    fuegoPolygon.setStyle({ fillColor: fillColor, color: color });
+                } else {
+                    // Si existe pero es círculo, eliminarlo
+                    if (fuegoPolygon) {
+                        map.removeLayer(fuegoPolygon);
+                    }
+                    
+                    fuegoPolygon = L.polygon(linePolygon, {
+                        fillColor: fillColor,
+                        color: color,
+                        fillOpacity: 0.6,
+                        weight: 3
+                    }).addTo(map);
+                }
+                
+            } else {
+                // Con 1 punto, usar círculo
+                const punto = fuegoPoints[0];
+                const radio = 0.0005; // ~50m
+                
+                if (fuegoPolygon) {
+                    map.removeLayer(fuegoPolygon);
+                }
+                
+                fuegoPolygon = L.circle(punto, {
+                    radius: radio * 111000, // Convertir grados a metros aproximadamente
+                    fillColor: fillColor,
+                    color: color,
+                    fillOpacity: 0.6,
+                    weight: 3
+                }).addTo(map);
+            }
+            
+            console.log(`✅ Polígono de fuego actualizado (${focos.length} focos)`);
+        }
+        
+        // Algoritmo de Convex Hull (Graham Scan simplificado)
+        function calcularConvexHull(points) {
+            if (points.length < 3) return points;
+            
+            // Encontrar punto más bajo (y más a la izquierda en caso de empate)
+            let lowest = 0;
+            for (let i = 1; i < points.length; i++) {
+                if (points[i][0] < points[lowest][0] || 
+                    (points[i][0] === points[lowest][0] && points[i][1] < points[lowest][1])) {
+                    lowest = i;
+                }
+            }
+            
+            // Intercambiar punto más bajo con el primero
+            [points[0], points[lowest]] = [points[lowest], points[0]];
+            const pivot = points[0];
+            
+            // Ordenar por ángulo polar
+            const sorted = [pivot].concat(
+                points.slice(1).sort((a, b) => {
+                    const angleA = Math.atan2(a[0] - pivot[0], a[1] - pivot[1]);
+                    const angleB = Math.atan2(b[0] - pivot[0], b[1] - pivot[1]);
+                    return angleA - angleB;
+                })
+            );
+            
+            // Construir hull
+            const hull = [sorted[0], sorted[1]];
+            
+            for (let i = 2; i < sorted.length; i++) {
+                while (hull.length >= 2 && !esGiroIzquierda(hull[hull.length - 2], hull[hull.length - 1], sorted[i])) {
+                    hull.pop();
+                }
+                hull.push(sorted[i]);
+            }
+            
+            return hull;
+        }
+        
+        function esGiroIzquierda(p1, p2, p3) {
+            return ((p2[1] - p1[1]) * (p3[0] - p2[0]) - (p2[0] - p1[0]) * (p3[1] - p2[1])) > 0;
+        }
+        
+        function expandirPoligono(polygon, buffer) {
+            // Calcular centroide
+            let centroLat = 0, centroLon = 0;
+            polygon.forEach(p => {
+                centroLat += p[0];
+                centroLon += p[1];
+            });
+            centroLat /= polygon.length;
+            centroLon /= polygon.length;
+            
+            // Expandir cada punto alejándolo del centro
+            return polygon.map(p => {
+                const dx = p[1] - centroLon;
+                const dy = p[0] - centroLat;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (dist > 0) {
+                    const factor = (dist + buffer) / dist;
+                    return [
+                        centroLat + dy * factor,
+                        centroLon + dx * factor
+                    ];
+                }
+                return p;
+            });
+        }
+        
+        function crearLineaGruesa(p1, p2, ancho) {
+            const dx = p2[1] - p1[1];
+            const dy = p2[0] - p1[0];
+            const len = Math.sqrt(dx * dx + dy * dy);
+            
+            if (len === 0) return [p1, p1, p1, p1];
+            
+            const perpX = -dy / len * ancho;
+            const perpY = dx / len * ancho;
+            
+            return [
+                [p1[0] + perpY, p1[1] + perpX],
+                [p2[0] + perpY, p2[1] + perpX],
+                [p2[0] - perpY, p2[1] - perpX],
+                [p1[0] - perpY, p1[1] - perpX]
+            ];
+        }
+        
+        function actualizarFuegoStats(stats) {
+            const statsDiv = document.getElementById('fuego-stats');
+            statsDiv.innerHTML = `
+                <div><strong>Estado:</strong> ${stats.num_focos > 0 ? 'ACTIVO 🔥' : 'Inactivo'}</div>
+                <div><strong>Focos:</strong> ${stats.num_focos}</div>
+                <div><strong>Área quemada:</strong> ${stats.area_quemada_km2.toFixed(3)} km²</div>
+                <div><strong>Intensidad máx:</strong> ${stats.intensidad_max.toFixed(1)}</div>
+            `;
+        }
+        
+        function actualizarMeteoPanel(weatherData, factors) {
+            // Mostrar panel meteorológico
+            const meteoDiv = document.getElementById('fuego-meteo');
+            meteoDiv.style.display = 'block';
+            
+            // Actualizar valores
+            document.getElementById('meteo-temp').textContent = weatherData.temperature.toFixed(1) + '°C';
+            document.getElementById('meteo-humidity').textContent = weatherData.humidity.toFixed(0) + '%';
+            document.getElementById('meteo-wind').textContent = 
+                weatherData.wind_speed.toFixed(1) + ' km/h (' + weatherData.wind_cardinal + ')';
+            
+            // Factor combinado con color según intensidad
+            const factorSpan = document.getElementById('meteo-factor');
+            const factor = factors.combined_factor;
+            factorSpan.textContent = factor.toFixed(2) + 'x';
+            
+            // Color según peligrosidad
+            if (factor > 2.0) {
+                factorSpan.style.color = '#c0392b'; // Rojo oscuro (MUY peligroso)
+            } else if (factor > 1.5) {
+                factorSpan.style.color = '#e74c3c'; // Rojo (Peligroso)
+            } else if (factor > 1.0) {
+                factorSpan.style.color = '#f39c12'; // Naranja (Moderado)
+            } else {
+                factorSpan.style.color = '#27ae60'; // Verde (Seguro)
+            }
+            
+            console.log('🌡️ Panel meteorológico actualizado:', {
+                temp: weatherData.temperature,
+                humidity: weatherData.humidity,
+                wind: weatherData.wind_speed,
+                factor: factor
+            });
+        }
+        
+        function limpiarFuegoDelMapa() {
+            // Limpiar polígono de fuego (viejo)
+            if (fuegoPolygon) {
+                map.removeLayer(fuegoPolygon);
+                fuegoPolygon = null;
+            }
+            
+            // Limpiar polígono orgánico (nuevo)
+            if (firePolygon) {
+                map.removeLayer(firePolygon);
+                firePolygon = null;
+            }
+            
+            fuegoPoints = [];
+            
+            // Reset stats
+            const statsDiv = document.getElementById('fuego-stats');
+            statsDiv.innerHTML = `
+                <div><strong>Estado:</strong> Inactivo</div>
+                <div><strong>Focos:</strong> 0</div>
+                <div><strong>Área quemada:</strong> 0.000 km²</div>
+                <div><strong>Intensidad máx:</strong> 0</div>
+            `;
+        }
+        
+        // ===== FUNCIONES DE DRONES =====
+        
+        function gridToLatLng(gridI, gridJ) {
+            // Convertir coordenadas de grid a lat/lng
+            // USAR BOUNDS DEL SIMULADOR (no de la zona dibujada)
+            if (!simulationBounds) {
+                console.warn('⚠️  simulationBounds no disponible, usando zonaPatrullaje');
+                if (!zonaPatrullaje) return null;
+                const bounds = zonaPatrullaje.getBounds();
+                simulationBounds = {
+                    north: bounds.getNorth(),
+                    south: bounds.getSouth(),
+                    east: bounds.getEast(),
+                    west: bounds.getWest()
+                };
+            }
+            
+            const north = simulationBounds.north;
+            const south = simulationBounds.south;
+            const east = simulationBounds.east;
+            const west = simulationBounds.west;
+            
+            // Grid (0,0) = arriba-izquierda, lat crece hacia arriba
+            // Por eso invertimos i (IGUAL QUE EL BACKEND)
+            const lat_norm = 1 - (gridI / gridSize);
+            const lon_norm = gridJ / gridSize;
+            
+            const lat = south + (north - south) * lat_norm;
+            const lon = west + (east - west) * lon_norm;
+            
+            return [lat, lon];
+        }
+        
+        function crearMarcadorBase(gridPosition) {
+            // Crear marcador de BASE 🏠 en el centro
+            const latLng = gridToLatLng(gridPosition[0], gridPosition[1]);
+            if (!latLng) return;
+            
+            // Limpiar marcador anterior si existe
+            if (baseMarker) {
+                map.removeLayer(baseMarker);
+            }
+            
+            // Icono de casa grande
+            const baseIcon = L.divIcon({
+                className: 'base-icon',
+                html: `<div style="
+                    width: 50px;
+                    height: 50px;
+                    background: linear-gradient(135deg, #34495e 0%, #2c3e50 100%);
+                    border: 4px solid #ecf0f1;
+                    border-radius: 8px;
+                    box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 30px;
+                ">🏠</div>`,
+                iconSize: [50, 50],
+                iconAnchor: [25, 25]
+            });
+            
+            baseMarker = L.marker(latLng, { 
+                icon: baseIcon,
+                zIndexOffset: 2000  // Siempre encima
+            }).addTo(map);
+            
+            baseMarker.bindPopup(`
+                <strong>🏠 BASE BABA YAGA</strong><br>
+                Centro de operaciones<br>
+                Estación de recarga de retardante
+            `);
+            
+            console.log('🏠 Marcador de base creado en', latLng);
+        }
+        
+        function crearDroneEnMapa(droneData) {
+            const droneId = droneData.id;
+            
+            // Convertir posición de grid a lat/lng
+            const latLng = gridToLatLng(droneData.position[0], droneData.position[1]);
+            if (!latLng) return;
+            
+            // Diferenciar Recon vs BabaYaga
+            const isRecon = droneData.type === 'recon';
+            const isBabaYaga = droneData.type === 'babayaga';
+            
+            // Color según estado
+            let color = '#2196F3';  // Azul por defecto
+            if (droneData.state === 'moving_to_target') color = '#FF9800';  // Naranja
+            else if (droneData.state === 'dropping') color = '#F44336';  // Rojo
+            else if (droneData.state === 'patrolling') color = '#4CAF50';  // Verde
+            else if (droneData.state === 'investigating') color = '#FFC107';  // Amarillo
+            
+            // Tamaño según tipo
+            const size = isBabaYaga ? 45 : 25;  // Baba Yaga GRANDE
+            const fontSize = isBabaYaga ? '24px' : '14px';
+            const emoji = isBabaYaga ? '💧' : '🔍';
+            
+            // Crear icono
+            const droneIcon = L.divIcon({
+                className: 'drone-icon',
+                html: `<div style="
+                    width: ${size}px;
+                    height: ${size}px;
+                    background: ${color};
+                    border: ${isBabaYaga ? '4px' : '3px'} solid white;
+                    border-radius: 50%;
+                    box-shadow: 0 ${isBabaYaga ? '4px 12px' : '2px 8px'} rgba(0,0,0,0.4);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: ${fontSize};
+                    transition: all 0.3s;
+                    ${isBabaYaga ? 'font-weight: bold;' : ''}
+                ">${emoji}</div>`,
+                iconSize: [size, size],
+                iconAnchor: [size/2, size/2]
+            });
+            
+            // Crear marker
+            const marker = L.marker(latLng, { 
+                icon: droneIcon,
+                zIndexOffset: isBabaYaga ? 1000 : 500  // Baba Yaga siempre encima
+            }).addTo(map);
+            
+            // Popup diferente según tipo
+            let popupContent = '';
+            
+            if (isRecon) {
+                popupContent = `
+                    <strong>🔍 Dron RECON #${droneId}</strong><br>
+                    Estado: ${droneData.state}<br>
+                    Detecciones: ${droneData.fires_detected || 0}<br>
+                    Velocidad: RÁPIDO ⚡
+                `;
+            } else if (isBabaYaga) {
+                popupContent = `
+                    <strong>💧 BABA YAGA</strong><br>
+                    Estado: ${droneData.state}<br>
+                    Retardante: ${droneData.retardant_level?.toFixed(0) || 0}/${droneData.retardant_capacity || 50} L<br>
+                    Bombas soltadas: ${droneData.drops_made || 0}<br>
+                    Velocidad: LENTO 🐌
+                `;
+            }
+            
+            marker.bindPopup(popupContent);
+            
+            // Guardar referencia
+            droneMarkers[droneId] = {
+                marker: marker,
+                path: null,
+                popup: marker.getPopup(),
+                type: droneData.type
+            };
+            
+            droneStates[droneId] = droneData;
+            
+            console.log(`${emoji} Dron ${droneData.type} #${droneId} añadido al mapa`);
+        }
+        
+        function actualizarDronesEnMapa(drones) {
+            drones.forEach(droneData => {
+                const droneId = droneData.id;
+                
+                if (!droneMarkers[droneId]) {
+                    // Dron nuevo
+                    crearDroneEnMapa(droneData);
+                } else {
+                    // Actualizar dron existente
+                    const latLng = gridToLatLng(droneData.position[0], droneData.position[1]);
+                    if (!latLng) return;
+                    
+                    const droneObj = droneMarkers[droneId];
+                    const isRecon = droneData.type === 'recon';
+                    const isBabaYaga = droneData.type === 'babayaga';
+                    
+                    // Animar movimiento
+                    droneObj.marker.setLatLng(latLng);
+                    
+                    // Actualizar color según estado
+                    let color = '#2196F3';
+                    if (droneData.state === 'moving_to_target') color = '#FF9800';
+                    else if (droneData.state === 'dropping') color = '#F44336';
+                    else if (droneData.state === 'patrolling') color = '#4CAF50';
+                    else if (droneData.state === 'investigating') color = '#FFC107';
+                    
+                    const size = isBabaYaga ? 45 : 25;
+                    const fontSize = isBabaYaga ? '24px' : '14px';
+                    const emoji = isBabaYaga ? '💧' : '🔍';
+                    
+                    const icon = L.divIcon({
+                        className: 'drone-icon',
+                        html: `<div style="
+                            width: ${size}px;
+                            height: ${size}px;
+                            background: ${color};
+                            border: ${isBabaYaga ? '4px' : '3px'} solid white;
+                            border-radius: 50%;
+                            box-shadow: 0 ${isBabaYaga ? '4px 12px' : '2px 8px'} rgba(0,0,0,0.4);
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            font-size: ${fontSize};
+                            transition: all 0.3s;
+                            ${isBabaYaga ? 'font-weight: bold;' : ''}
+                        ">${emoji}</div>`,
+                        iconSize: [size, size],
+                        iconAnchor: [size/2, size/2]
+                    });
+                    
+                    droneObj.marker.setIcon(icon);
+                    
+                    // Actualizar popup
+                    let popupContent = '';
+                    
+                    if (isRecon) {
+                        popupContent = `
+                            <strong>🔍 Dron RECON #${droneId}</strong><br>
+                            Estado: ${droneData.state}<br>
+                            Detecciones: ${droneData.fires_detected || 0}<br>
+                            Velocidad: RÁPIDO ⚡
+                        `;
+                    } else if (isBabaYaga) {
+                        popupContent = `
+                            <strong>💧 BABA YAGA</strong><br>
+                            Estado: ${droneData.state}<br>
+                            Retardante: ${droneData.retardant_level?.toFixed(0) || 0}/${droneData.retardant_capacity || 50} L<br>
+                            Bombas soltadas: ${droneData.drops_made || 0}<br>
+                            Velocidad: LENTO 🐌
+                        `;
+                    }
+                    
+                    droneObj.popup.setContent(popupContent);
+                    
+                    droneStates[droneId] = droneData;
+                }
+            });
+        }
+        
+        // ===== SISTEMA DE ALERTAS =====
+        
+        let alertIdCounter = 0;
+        
+        function mostrarAlerta(alert) {
+            const container = document.getElementById('alert-container');
+            
+            // Crear ID único
+            const alertId = `alert-${alertIdCounter++}`;
+            
+            // Emoji según riesgo
+            let emoji = '🔥';
+            if (alert.risk_level === 'CRÍTICO') emoji = '🚨';
+            else if (alert.risk_level === 'ALTO') emoji = '⚠️';
+            else if (alert.risk_level === 'MEDIO') emoji = '⚡';
+            else if (alert.risk_level === 'BAJO') emoji = '🔥';
+            
+            // VISUALIZAR PERÍMETRO en el mapa (DEBUG)
+            if (alert.perimeter_gps && alert.perimeter_gps.length > 0) {
+                console.log(`📍 Dibujando ${alert.perimeter_gps.length} puntos de perímetro`);
+                
+                // Dibujar círculos pequeños en cada punto
+                alert.perimeter_gps.forEach((point, idx) => {
+                    const marker = L.circleMarker([point.lat, point.lon], {
+                        radius: 8,
+                        fillColor: '#00FFFF',
+                        color: '#0088FF',
+                        weight: 2,
+                        opacity: 0.8,
+                        fillOpacity: 0.6
+                    }).addTo(map);
+                    
+                    marker.bindPopup(`💧 Punto bombardeo ${idx + 1}`);
+                    
+                    // Auto-remover después de 30 segundos
+                    setTimeout(() => {
+                        map.removeLayer(marker);
+                    }, 30000);
+                });
+                
+                // Dibujar polígono de perímetro
+                const perimeterLatLngs = alert.perimeter_gps.map(p => [p.lat, p.lon]);
+                const perimeterPolygon = L.polygon(perimeterLatLngs, {
+                    color: '#00FFFF',
+                    fillColor: '#00FFFF',
+                    fillOpacity: 0.1,
+                    weight: 2,
+                    dashArray: '5, 10'
+                }).addTo(map);
+                
+                // Auto-remover después de 30 segundos
+                setTimeout(() => {
+                    map.removeLayer(perimeterPolygon);
+                }, 30000);
+            }
+            
+            // Crear HTML de alerta
+            const alertHTML = `
+                <div class="fire-alert risk-${alert.risk_level}" id="${alertId}">
+                    <div class="alert-header">
+                        <div class="alert-title">
+                            ${emoji} FUEGO DETECTADO
+                        </div>
+                        <button class="alert-close" onclick="cerrarAlerta('${alertId}')">×</button>
+                    </div>
+                    <div class="alert-body">
+                        <div><strong>🔍 Dron Recon #${alert.drone_id}</strong></div>
+                        <div>📍 ${alert.lat.toFixed(5)}°N, ${alert.lon.toFixed(5)}°W</div>
+                        <div>🔥 Intensidad: ${alert.intensity.toFixed(0)}</div>
+                        <div>⚠️ Riesgo: <span class="alert-risk ${alert.risk_level}">${alert.risk_level}</span></div>
+                        ${alert.perimeter_gps ? 
+                            `<div style="margin-top: 5px; font-size: 11px;">💧 ${alert.perimeter_gps.length} puntos de contención</div>` : ''}
+                        ${alert.risk_level === 'CRÍTICO' || alert.risk_level === 'ALTO' ? 
+                            '<div style="margin-top: 8px; font-weight: bold; color: #F44336;">💧 Baba Yaga desplegado</div>' : ''}
+                    </div>
+                </div>
+            `;
+            
+            // Añadir al principio del contenedor
+            container.insertAdjacentHTML('afterbegin', alertHTML);
+            
+            // Reproducir sonido (opcional - comentado por ahora)
+            // new Audio('/static/alert.mp3').play();
+            
+            // Auto-cerrar después de 8 segundos (menos para riesgo bajo)
+            const timeout = alert.risk_level === 'CRÍTICO' ? 15000 : 
+                           alert.risk_level === 'ALTO' ? 12000 : 
+                           alert.risk_level === 'MEDIO' ? 8000 : 5000;
+            
+            setTimeout(() => {
+                cerrarAlerta(alertId);
+            }, timeout);
+        }
+        
+        function cerrarAlerta(alertId) {
+            const alert = document.getElementById(alertId);
+            if (alert) {
+                // Animación de salida
+                alert.style.animation = 'slideOutRight 0.3s ease-out';
+                
+                setTimeout(() => {
+                    alert.remove();
+                }, 300);
+            }
+        }
+        
+        // Animación de salida (añadir a CSS dinámicamente si no existe)
+        if (!document.querySelector('#slideOutRightKeyframes')) {
+            const style = document.createElement('style');
+            style.id = 'slideOutRightKeyframes';
+            style.textContent = `
+                @keyframes slideOutRight {
+                    from {
+                        transform: translateX(0);
+                        opacity: 1;
+                    }
+                    to {
+                        transform: translateX(400px);
+                        opacity: 0;
+                    }
+                }
+            `;
+            document.head.appendChild(style);
+        }
+        
+        // ===== ATAJOS DE TECLADO =====
+        
+        document.addEventListener('keydown', function(e) {
+            if (e.key === '+' || e.key === '=') {
+                map.zoomIn();
+            } else if (e.key === '-' || e.key === '_') {
+                map.zoomOut();
+            } else if (e.key === 'g' || e.key === 'G') {
+                irAGalicia();
+            } else if (e.key === 's' || e.key === 'S') {
+                activarSeleccion();
+            } else if (e.key === 'Escape') {
+                if (modoSeleccion) {
+                    activarSeleccion();
+                }
+            }
+        });
+        
+        // ===== API PARA PYTHON (futuro) =====
+        
+        // Esta API será usada por Python para comunicarse con el mapa
+        window.mapaAPI = {
+            getCenter: function() {
+                const center = map.getCenter();
+                return {
+                    lat: center.lat,
+                    lon: center.lng,
+                    zoom: map.getZoom()
+                };
+            },
+            
+            setCenter: function(lat, lon, zoom) {
+                map.setView([lat, lon], zoom || map.getZoom());
+            },
+            
+            addMarker: function(lat, lon, popup) {
+                const marker = L.marker([lat, lon]).addTo(map);
+                if (popup) {
+                    marker.bindPopup(popup);
+                }
+                return marker;
+            },
+            
+            getCapa: function() {
+                return 'hibrido'; // Siempre híbrido
+            },
+            
+            // NUEVAS FUNCIONES PARA ZONA
+            getZonaPatrullaje: function() {
+                return zonaData;
+            },
+            
+            exportarZonaJSON: function() {
+                if (zonaData) {
+                    return JSON.stringify(zonaData, null, 2);
+                }
+                return null;
+            },
+            
+            tieneZonaDefinida: function() {
+                return zonaData !== null;
+            },
+            
+            limpiarZona: function() {
+                cancelarZona();
+            }
+        };
+        
+    </script>
+</body>
+</html>

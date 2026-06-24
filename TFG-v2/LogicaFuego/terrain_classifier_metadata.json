@@ -1,0 +1,15 @@
+{
+  "input_size": 16,
+  "num_classes": 8,
+  "class_names": [
+    "agua",
+    "bosque_denso",
+    "bosque_claro",
+    "cortafuegos",
+    "carretera",
+    "tierra",
+    "urbano",
+    "matorral"
+  ],
+  "accuracy": 0.875
+}
