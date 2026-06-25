@@ -3,8 +3,6 @@ PATHFINDING - ALGORITMO A*
 ===========================
 Implementación de A* para calcular rutas óptimas de drones
 evitando zonas de fuego
-
-Autor: TFG Drones
 """
 
 import heapq

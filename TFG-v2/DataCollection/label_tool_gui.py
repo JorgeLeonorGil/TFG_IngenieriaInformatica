@@ -10,8 +10,6 @@ Características:
 - Navegación entre imágenes
 - Re-entrenamiento automático cada 10 imágenes
 - Progreso visual
-
-Autor: TFG Drones
 """
 
 import tkinter as tk

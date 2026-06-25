@@ -2,8 +2,6 @@
 CONFIGURACIÓN GLOBAL - BACKEND
 ==============================
 Parámetros y configuración del servidor backend
-
-Autor: TFG Drones
 """
 
 import os

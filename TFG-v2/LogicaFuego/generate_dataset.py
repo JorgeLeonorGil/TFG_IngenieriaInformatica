@@ -12,8 +12,6 @@ Tipos de terreno:
 5. Tierra (marrón)
 6. Urbano (gris claro/colores variados)
 7. Matorral (verde claro)
-
-Autor: TFG Drones
 """
 
 import numpy as np

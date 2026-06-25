@@ -2,8 +2,6 @@
 WEBSOCKET HANDLER - Comunicación Tiempo Real
 ============================================
 Gestión de WebSockets entre frontend y backend
-
-Autor: TFG Drones
 """
 
 import json

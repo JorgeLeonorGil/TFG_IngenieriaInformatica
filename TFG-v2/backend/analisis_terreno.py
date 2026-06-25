@@ -11,8 +11,6 @@ Detecta:
 - Tierra/suelo (marrón)
 - Urbano (colores específicos)
 - Agua (azul)
-
-Autor: TFG Drones
 """
 
 import numpy as np

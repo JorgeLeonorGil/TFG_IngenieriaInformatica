@@ -9,8 +9,6 @@ Funcionalidades:
 - Captura screenshots del mapa
 - Guarda metadata (lat, lon, zoom, timestamp)
 - Control de navegador automatizado
-
-Autor: TFG Drones
 """
 
 import time

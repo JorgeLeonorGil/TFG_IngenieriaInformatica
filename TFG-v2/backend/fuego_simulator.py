@@ -10,8 +10,6 @@ Características:
 - Mecánicas especiales (cortafuegos, salto de chispas)
 - Intensidad variable
 - Actualización en tiempo real
-
-Autor: TFG Drones
 """
 
 import numpy as np

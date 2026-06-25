@@ -10,8 +10,6 @@ Características:
 - Versionado de modelos (v1, v2, v3...)
 - Comparación de accuracy
 - Dataset acumulativo
-
-Autor: TFG Drones
 """
 
 import numpy as np

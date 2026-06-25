@@ -7,8 +7,6 @@ Tecnologías:
 - Flask: Servidor web
 - Flask-SocketIO: WebSockets
 - REST API endpoints
-
-Autor: TFG Drones
 """
 
 from flask import Flask, render_template, jsonify, request, send_from_directory

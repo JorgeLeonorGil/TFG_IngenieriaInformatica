@@ -9,8 +9,6 @@ Arquitectura:
 - Conv2D + MaxPool (×2)
 - Dense layers
 - Output: 8 clases (softmax)
-
-Autor: TFG Drones
 """
 
 import numpy as np

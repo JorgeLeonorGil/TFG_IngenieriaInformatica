@@ -2,8 +2,6 @@
 ZONA MANAGER - Gestión de Zonas de Patrullaje
 ==============================================
 Procesa, valida y almacena zonas seleccionadas desde el frontend
-
-Autor: TFG Drones
 """
 
 import json

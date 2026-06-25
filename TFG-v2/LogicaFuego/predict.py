@@ -5,8 +5,6 @@ Usa la CNN entrenada para clasificar terreno en imágenes nuevas
 
 Uso:
     python predict.py imagen.jpg
-
-Autor: TFG Drones
 """
 
 import numpy as np

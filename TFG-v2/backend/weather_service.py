@@ -10,8 +10,6 @@ Datos:
 - Viento (dirección y velocidad km/h)
 - Presión atmosférica
 - Clima general
-
-Autor: TFG Drones
 """
 
 import os

@@ -7,8 +7,6 @@ pathfinding y comportamiento inteligente
 TIPOS DE DRONES:
 - Recon: Pequeños, rápidos, solo monitorización (FPV estilo Ucrania)
 - BabaYaga: Grande, pesado, bomba retardante (estilo Baba Yaga Ucrania)
-
-Autor: TFG Drones
 """
 
 import math
